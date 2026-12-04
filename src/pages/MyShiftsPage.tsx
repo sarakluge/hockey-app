@@ -6,6 +6,7 @@ import {
   AccordionSummary,
   AccordionDetails,
   Box,
+  ButtonBase,
   Typography,
 } from "@mui/material";
 import { Alert, Button } from "@mui/material";
@@ -147,19 +148,11 @@ export default function MyShiftsPage({
         );
         const shotButton = doorAssignment && (
           <Button
-            variant="contained"
+            variant="outlined"
             fullWidth
             startIcon={<GpsFixed />}
             onClick={() => onCountShots(match)}
-            sx={{
-              mt: 1,
-              minHeight: 52,
-              borderRadius: "10px",
-              bgcolor: "#062b43",
-              color: "#fff",
-              boxShadow: "none",
-              "&:hover": { bgcolor: "#0c405d", boxShadow: "none" },
-            }}
+            sx={{ mt: 1.5 }}
           >
             Räkna skott
           </Button>
@@ -214,42 +207,88 @@ export default function MyShiftsPage({
                 }}
               >
                 <Typography sx={{ fontSize: 14, fontWeight: 750 }}>
-                  Min uppgift
+                  {ownAssignments.length === 1 ? "Min uppgift" : "Mina uppgifter"}
                 </Typography>
               </Box>
-              {ownAssignments.map((assignment) => {
-                const Icon = roleIcon(assignment.role);
-                return (
-                  <Box key={assignment.role}>
-                    <Button
-                      sx={{
-                        justifyContent: "flex-start",
-                        marginTop: "12px",
-                        background: "#eff6ff",
-                      }}
-                      variant="outlined"
-                      fullWidth
-                      href={instructionHref(assignment.role, match.arena)}
+              <Box
+                sx={{
+                  mt: 1,
+                  bgcolor: "#eff6ff",
+                  borderRadius: "6px",
+                  overflow: "hidden",
+                }}
+              >
+                {ownAssignments.map((assignment) => {
+                  const Icon = roleIcon(assignment.role);
+                  return (
+                    <Box
                       key={assignment.role}
-                      startIcon={<Icon sx={{ fontSize: 25 }} />}
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 0.5,
+                        px: 1,
+                        py: 0.5,
+                        minHeight: 44,
+                        "& + &": { borderTop: "1px solid", borderColor: "divider" },
+                      }}
                     >
-                      <strong>{assignment.role}</strong>
-                    </Button>
-                    {assignment === doorAssignment && shotButton}
-                    {match.status !== "finished" &&
-                      match.status !== "cancelled" &&
-                      (!match.starts_at ||
-                        new Date(match.starts_at) >
-                          (app.demo ? new Date("2026-11-05T12:00:00Z") : new Date())) && (
-                        <FindReplacement
-                          app={app}
-                          matchId={match.id}
-                          role={assignment.role}
-                        />
-                      )}
-                  </Box>
-                );
-              })}
+                      <ButtonBase
+                        href={instructionHref(assignment.role, match.arena)}
+                        sx={{
+                          flex: 1,
+                          minWidth: 0,
+                          justifyContent: "flex-start",
+                          gap: 0.75,
+                          minHeight: 32,
+                          textAlign: "left",
+                          borderRadius: "4px",
+                          color: "primary.main",
+                          "&.Mui-focusVisible": {
+                            outline: "2px solid",
+                            outlineColor: "primary.main",
+                            outlineOffset: 2,
+                          },
+                        }}
+                      >
+                        <Icon sx={{ fontSize: 20, flexShrink: 0 }} />
+                        <Typography
+                          component="span"
+                          sx={{
+                            fontSize: "0.8125rem",
+                            fontWeight: 650,
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {assignment.role}
+                        </Typography>
+                      </ButtonBase>
+                      {match.status !== "finished" &&
+                        match.status !== "cancelled" &&
+                        (!match.starts_at ||
+                          new Date(match.starts_at) >
+                            (app.demo
+                              ? new Date("2026-11-05T12:00:00Z")
+                              : new Date())) && (
+                          <FindReplacement
+                            app={app}
+                            matchId={match.id}
+                            role={assignment.role}
+                            compact
+                            onShowSearch={() => {
+                              setInboxExpanded(true);
+                              document.getElementById("replacement-inbox")?.focus();
+                              document
+                                .getElementById("replacement-inbox")
+                                ?.scrollIntoView({ block: "start" });
+                            }}
+                          />
+                        )}
+                    </Box>
+                  );
+                })}
+              </Box>
+              {shotButton}
             </MatchCard>
           </Box>
         );

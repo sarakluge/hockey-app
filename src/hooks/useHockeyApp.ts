@@ -1,3 +1,4 @@
+import { ROLES } from "../lib/types";
 import { instructionLinks } from "../lib/instructions";
 import { useEffect, useRef, useState } from "react";
 import { supabase, configuredTeamId } from "../lib/supabase";
@@ -323,6 +324,91 @@ export function useHockeyApp() {
           : "Publiceringen misslyckades. Uppdatera och skapa ett nytt förslag.",
       );
       return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function releaseShift(matchId: string, role: Role) {
+    if (!ownFamily || busy) return "Passet kan inte ångras just nu. Försök igen.";
+    const assignment = data.assignments.find(
+      (a) => a.match_id === matchId && a.role === role,
+    );
+    if (
+      !assignment ||
+      assignment.family_id !== ownFamily ||
+      ROLES.every((r) =>
+        data.assignments.some((a) => a.match_id === matchId && a.role === r),
+      )
+    )
+      return "Passet kan inte längre ångras. Använd Hitta ersättare.";
+    setBusy(true);
+    setError("");
+    try {
+      if (demo) {
+        setData((d) => ({
+          ...d,
+          assignments: d.assignments.filter(
+            (a) => a.match_id !== matchId || a.role !== role,
+          ),
+        }));
+      } else {
+        const { error } = await supabase!.rpc("release_open_shift", {
+          p_team_id: configuredTeamId,
+          p_match_id: matchId,
+          p_role: role,
+        });
+        if (error) throw error;
+        await load();
+      }
+      notify("Passet är ledigt igen.");
+      return null;
+    } catch (error) {
+      const details = error as { code?: string; message?: string };
+      const message =
+        details.code === "PGRST202" || details.code === "42883"
+          ? "Funktionen för att ångra pass saknas i databasen. Kör migration 024_release_self_selected_shift.sql i Supabase."
+          : details.message ||
+            "Passet kunde inte ångras. Kontrollera anslutningen och försök igen.";
+      setError(message);
+      if (!demo) await load();
+      return message;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function claimShift(matchId: string, role: Role) {
+    if (!ownFamily || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (demo) {
+        setData((d) => ({
+          ...d,
+          assignments: [
+            ...d.assignments,
+            {
+              match_id: matchId,
+              role,
+              family_id: ownFamily,
+              locked: true,
+            },
+          ],
+        }));
+      } else {
+        const { error } = await supabase!.rpc("claim_open_shift", {
+          p_team_id: configuredTeamId,
+          p_match_id: matchId,
+          p_role: role,
+        });
+        if (error) throw error;
+        await load();
+      }
+      notify("Passet är ditt.");
+    } catch {
+      setError("Passet kunde inte tas. Det kan redan vara tillsatt.");
+      if (!demo) await load();
     } finally {
       setBusy(false);
     }
@@ -711,6 +797,8 @@ export function useHockeyApp() {
     startDemo,
     logout,
     assign,
+    claimShift,
+    releaseShift,
     publishSchedule,
     setUnavailable,
     replacementAction,

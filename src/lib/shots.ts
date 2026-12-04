@@ -308,7 +308,14 @@ export function automaticShotCounter(
   );
   if (owned && (!assignments.length || assignments.includes(owned.counter_no)))
     return owned.counter_no;
-  if (assignments.length) return assignments[0];
+  if (assignments.length) {
+    return (
+      assignments.find(
+        (counter) =>
+          !snapshot.counters?.find((slot) => slot.counter_no === counter)?.device_id,
+      ) ?? assignments[0]
+    );
+  }
   const eligible = snapshot.eligible_counters ?? [];
   if (eligible.length === 1) return eligible[0];
   return (

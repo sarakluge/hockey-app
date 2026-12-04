@@ -195,6 +195,20 @@ export default function ShotCounter({
       await sync();
       if (ref.current.pending.length)
         throw new Error("Synkronisera skotten på den här mobilen först.");
+      // A family staffing both doors takes the first free counter after syncing.
+      // Explicit handovers keep their selected counter.
+      const automaticClaim =
+        payload.kind === "claim" && !!onCompleted.current && assigned.length > 1;
+      if (automaticClaim)
+        payload = {
+          ...payload,
+          counter_no: automaticShotCounter(
+            ref.current.snapshot,
+            app.userId,
+            ref.current.device_id,
+            assigned,
+          ),
+        };
       const slot = ref.current.snapshot.counters?.find(
         (c) => c.counter_no === payload.counter_no,
       );
@@ -213,7 +227,32 @@ export default function ShotCounter({
         !ref.current.snapshot.session.seal_token &&
         !ref.current.snapshot.counters?.some((c) => c.device_id === ref.current.device_id)
       ) {
-        await finish(payload);
+        try {
+          await finish(payload);
+        } catch (error) {
+          if (!automaticClaim) throw error;
+          // Another phone may have claimed the same free door concurrently.
+          await sync();
+          const latest = ref.current.snapshot;
+          const next = automaticShotCounter(
+            latest,
+            app.userId,
+            ref.current.device_id,
+            assigned,
+          );
+          const nextSlot = latest.counters?.find((c) => c.counter_no === next);
+          const previousSlot = latest.counters?.find(
+            (c) => c.counter_no === payload.counter_no,
+          );
+          if (
+            next === payload.counter_no ||
+            !previousSlot?.device_id ||
+            nextSlot?.device_id ||
+            latest.session.seal_token
+          )
+            throw error;
+          await finish({ ...payload, counter_no: next });
+        }
         advance();
       } else {
         if (ref.current.snapshot.session.seal_token)

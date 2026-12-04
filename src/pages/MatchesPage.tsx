@@ -78,13 +78,15 @@ export default function MatchesPage({ app }: { app: HockeyApp }) {
           ))}
         </SelectField>
       </Box>
+
       {hasUnstaffedMatches &&
         (app.ownFamily ? (
           <Alert severity="warning">
             <AlertTitle>Det finns obemannade pass</AlertTitle>
-            Markera de matcher där din familj inte kan bemanna med ”Min familj är inte
-            tillgänglig” nedan. Gör det innan passen fördelas. Valet gäller hela familjen
-            och kan ändras här.
+            Klicka på ”Ta passet” för att bemanna ett ledigt pass. Du kan ångra dig tills
+            alla pass på matchen är tillsatta. Markera de matcher där din familj inte kan
+            bemanna med ”Min familj är inte tillgänglig” nedan. Gör det innan passen
+            fördelas. Valet gäller hela familjen och kan ändras här.
           </Alert>
         ) : (
           <Alert severity="info">
@@ -98,6 +100,10 @@ export default function MatchesPage({ app }: { app: HockeyApp }) {
             key={match.id}
             match={match}
             data={app.data}
+            claimFamilyId={app.ownFamily}
+            busy={app.busy}
+            onClaim={app.claimShift}
+            onRelease={app.releaseShift}
             highlighted={
               !["finished", "cancelled"].includes(match.status) &&
               match.starts_at !== null &&

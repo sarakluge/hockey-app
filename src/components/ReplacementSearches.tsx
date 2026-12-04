@@ -31,19 +31,54 @@ export function FindReplacement({
   app,
   matchId,
   role,
+  compact = false,
+  onShowSearch,
 }: {
   app: HockeyApp;
   matchId: string;
   role: Role;
+  compact?: boolean;
+  onShowSearch?: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const active = app.data.replacementSearches.some(
     (s) => s.match_id === matchId && s.role === role && s.status === "searching",
   );
-  if (active) return null;
+  if (active)
+    return compact ? (
+      <Chip
+        size="small"
+        icon={<Search />}
+        label="Söker ersättare"
+        onClick={onShowSearch}
+        sx={{
+          bgcolor: "#e3efff",
+          color: "primary.main",
+          fontSize: "0.75rem",
+          "& .MuiChip-label": { px: 0.75 },
+          "& .MuiChip-icon": { fontSize: 16 },
+        }}
+      />
+    ) : null;
   return (
     <>
-      <Button disabled={app.busy} onClick={() => setConfirm(true)}>
+      <Button
+        disabled={app.busy}
+        onClick={() => setConfirm(true)}
+        sx={
+          compact
+            ? {
+                minHeight: 32,
+                minWidth: 0,
+                px: 0.5,
+                py: 0.5,
+                fontSize: { xs: "0.75rem", sm: "0.8125rem" },
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+              }
+            : undefined
+        }
+      >
         Hitta ersättare
       </Button>
       <Dialog

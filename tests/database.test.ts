@@ -990,6 +990,156 @@ test("Empty-project migrations and team isolation without automatic grants", asy
         );
       },
     );
+    await root();
+    await db.exec(
+      await readFile("supabase/migrations/023_open_shift_signup.sql", "utf8"),
+    );
+    await db.exec(
+      await readFile("supabase/migrations/024_release_self_selected_shift.sql", "utf8"),
+    );
+    await t.test(
+      "families claim open shifts once and cannot overwrite staffed slots",
+      async () => {
+        await root();
+        await db.query(
+          "insert into public.families(team_id,id,name,ovr_ok,clock_ok,speaker_ok) values($1,$2,'Självplockstest',true,true,true)",
+          [TEAM_A, FAMILY_A],
+        );
+        await db.query(
+          `insert into public.matches(team_id,id,competition,source_id,starts_at,home_team,away_team,arena,status)
+        values($1,'21495:999991','21495','999991',now()+interval '10 days','Testlag A','Test','Test','scheduled')`,
+          [TEAM_A],
+        );
+        await db.query(
+          "update public.profiles set family_id=$1 where id=$2 and team_id=$3",
+          [FAMILY_A, PARENT_A, TEAM_A],
+        );
+        await login("authenticated", PENDING_A);
+        await assert.rejects(
+          db.query("select public.claim_open_shift($1,$2,$3)", [
+            TEAM_A,
+            "21495:999991",
+            "Matchvärd",
+          ]),
+        );
+        await login("authenticated", PARENT_A);
+        await db.query("select public.claim_open_shift($1,$2,$3)", [
+          TEAM_A,
+          "21495:999991",
+          "Matchvärd",
+        ]);
+        await assert.rejects(
+          db.query("select public.claim_open_shift($1,$2,$3)", [
+            TEAM_A,
+            "21495:999991",
+            "Matchvärd",
+          ]),
+        );
+        await login("authenticated", ADMIN_A);
+        await assert.rejects(
+          db.query("select public.release_open_shift($1,$2,$3)", [
+            TEAM_A,
+            "21495:999991",
+            "Matchvärd",
+          ]),
+        );
+        await login("authenticated", PARENT_A);
+        await db.query("select public.release_open_shift($1,$2,$3)", [
+          TEAM_A,
+          "21495:999991",
+          "Matchvärd",
+        ]);
+        assert.equal(
+          (
+            await db.query(
+              "select * from public.assignments where team_id=$1 and match_id=$2",
+              [TEAM_A, "21495:999991"],
+            )
+          ).rows.length,
+          0,
+        );
+        await db.query("select public.claim_open_shift($1,$2,$3)", [
+          TEAM_A,
+          "21495:999991",
+          "Matchvärd",
+        ]);
+        await login("authenticated", ADMIN_A);
+        const before = (
+          await db.query<{ rows: unknown }>(
+            `select coalesce(jsonb_agg(jsonb_build_object('match_id',match_id,'role',role,'family_id',family_id,'locked',locked)), '[]') as rows from public.assignments where team_id=$1`,
+            [TEAM_A],
+          )
+        ).rows[0].rows;
+        await db.query("select public.publish_schedule($1,$2,$3)", [
+          TEAM_A,
+          JSON.stringify(before),
+          JSON.stringify(before),
+        ]);
+        await login("authenticated", PARENT_A);
+        await db.query("select public.release_open_shift($1,$2,$3)", [
+          TEAM_A,
+          "21495:999991",
+          "Matchvärd",
+        ]);
+        await db.query("select public.claim_open_shift($1,$2,$3)", [
+          TEAM_A,
+          "21495:999991",
+          "Matchvärd",
+        ]);
+        for (const role of ["Båsdörr 2", "OVR", "Klockan", "Speaker/Musik"]) {
+          await db.query("select public.claim_open_shift($1,$2,$3)", [
+            TEAM_A,
+            "21495:999991",
+            role,
+          ]);
+        }
+        await db.query("select public.claim_open_shift($1,$2,$3)", [
+          TEAM_A,
+          "21495:999991",
+          "Båsdörr 1",
+        ]);
+        await assert.rejects(
+          db.query("select public.release_open_shift($1,$2,$3)", [
+            TEAM_A,
+            "21495:999991",
+            "Matchvärd",
+          ]),
+        );
+      },
+    );
+    await t.test("test match cleanup removes only the named fixtures", async () => {
+      await root();
+      await db.query(
+        `insert into public.matches(team_id,id,competition,source_id,starts_at,home_team,away_team,arena,status)
+        values($1,'21495:999999901','21495','999999901',now()+interval '10 days','Testlag A','Testmatch 1 – obemannad','Test','scheduled'),
+        ($1,'21495:999999902','21495','999999902',now()+interval '10 days','Testlag A','Testmatch 2 – obemannad','Test','scheduled')`,
+        [TEAM_A],
+      );
+      await db.query(
+        "insert into public.assignments(team_id,match_id,role,family_id) values($1,'21495:999999901','Matchvärd',$2)",
+        [TEAM_A, FAMILY_A],
+      );
+      await db.exec(
+        await readFile("supabase/migrations/025_remove_test_matches.sql", "utf8"),
+      );
+      assert.equal(
+        (
+          await db.query(
+            "select * from public.matches where id in ('21495:999999901','21495:999999902')",
+          )
+        ).rows.length,
+        0,
+      );
+      assert.equal(
+        (
+          await db.query(
+            "select * from public.matches where team_id=$1 and id='21495:999991'",
+            [TEAM_A],
+          )
+        ).rows.length,
+        1,
+      );
+    });
   } finally {
     await db.close();
   }

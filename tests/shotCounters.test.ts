@@ -257,7 +257,28 @@ test("counter selection follows staffing automatically, including shared familie
   assert.equal(automaticShotCounter(snapshot, "door-two", "phone-two", [2]), 2);
   assert.equal(automaticShotCounter(snapshot, "first", "first-phone", []), 1);
   assert.equal(automaticShotCounter(snapshot, "admin", "admin-phone", []), 2);
-  assert.equal(automaticShotCounter(snapshot, "both", "phone", [2, 1]), 1);
+  assert.equal(automaticShotCounter(snapshot, "both", "phone", [2, 1]), 2);
+});
+
+test("shared family phones take separate free doors and retain them on return", () => {
+  const snapshot: ShotSnapshot = {
+    session: { mode: "both", home_user: null, away_user: null, revision: 0 },
+    events: [],
+    results: [],
+    eligible_counters: [1, 2],
+    counters: [
+      { counter_no: 1, user_id: null, device_id: null },
+      { counter_no: 2, user_id: null, device_id: null },
+    ],
+  };
+  assert.equal(automaticShotCounter(snapshot, "parent", "phone-a", [1, 2]), 1);
+  snapshot.counters![0] = { counter_no: 1, user_id: "parent", device_id: "phone-a" };
+  assert.equal(automaticShotCounter(snapshot, "parent", "phone-b", [1, 2]), 2);
+  assert.equal(automaticShotCounter(snapshot, "other-parent", "phone-b", [1, 2]), 2);
+  snapshot.counters![1] = { counter_no: 2, user_id: "parent", device_id: "phone-b" };
+  assert.equal(automaticShotCounter(snapshot, "parent", "phone-a", [1, 2]), 1);
+  assert.equal(automaticShotCounter(snapshot, "parent", "phone-b", [1, 2]), 2);
+  assert.equal(automaticShotCounter(snapshot, "parent", "phone-b", [1]), 1);
 });
 
 test("0–0 counters are excluded per period, while a genuine zero for one team remains in the mean", () => {

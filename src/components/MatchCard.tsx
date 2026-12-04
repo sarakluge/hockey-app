@@ -3,7 +3,7 @@ import { Box } from "@mui/material";
 import { Alert, Card, Divider, Typography } from "@mui/material";
 
 import type { ReactNode } from "react";
-import { formatDate, type Data, type Match } from "../lib/types";
+import { formatDate, type Data, type Match, type Role } from "../lib/types";
 import Badge from "./Badge";
 import Staffing from "./Staffing";
 
@@ -19,6 +19,10 @@ interface MatchCardProps {
   children?: ReactNode;
   showStaffing?: boolean;
   highlighted?: boolean;
+  claimFamilyId?: string | null;
+  busy?: boolean;
+  onRelease?: (matchId: string, role: Role) => Promise<string | null>;
+  onClaim?: (matchId: string, role: Role) => Promise<void>;
 }
 
 export default function MatchCard({
@@ -27,6 +31,10 @@ export default function MatchCard({
   children,
   showStaffing = true,
   highlighted = false,
+  claimFamilyId,
+  busy,
+  onClaim,
+  onRelease,
 }: MatchCardProps) {
   const isDm = match.kind === "dm" || (!match.kind && match.competition === "22208");
   const date = match.starts_at
@@ -137,7 +145,14 @@ export default function MatchCard({
             sx={{ "& > h3": { fontSize: "0.875rem", margin: "0 0 8px" } }}
           >
             <h3>Bemanning</h3>
-            <Staffing match={match} data={data} />
+            <Staffing
+              match={match}
+              data={data}
+              claimFamilyId={claimFamilyId}
+              busy={busy}
+              onClaim={onClaim}
+              onRelease={onRelease}
+            />
           </Box>
         </>
       )}
