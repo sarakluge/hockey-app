@@ -1,3 +1,5 @@
+import { storedShotMatches } from "./lib/shots";
+import { SHOT_COUNTER_TEST_ACCESS } from "./lib/shotCounterTestAccess";
 import AppSnackbar from "./components/AppSnackbar";
 import { lazy, Suspense, useEffect, useState } from "react";
 
@@ -37,6 +39,8 @@ import ReplacementRequestBanner from "./components/ReplacementRequestBanner";
 import HockeyMark from "./components/HockeyMark";
 import AuthPage from "./pages/AuthPage";
 import MatchesPage from "./pages/MatchesPage";
+import OfflineShotRecovery from "./components/OfflineShotRecovery";
+import ShotCounter from "./components/ShotCounter";
 import MyShiftsPage from "./pages/MyShiftsPage";
 import ProfilePage from "./pages/ProfilePage";
 const InfoPage = lazy(() => import("./pages/InfoPage"));
@@ -76,6 +80,45 @@ function currentPage() {
 
 export default function App() {
   const app = useHockeyApp();
+  const [connected, setConnected] = useState(navigator.onLine);
+  useEffect(() => {
+    const change = () => {
+      setConnected(navigator.onLine);
+      if (navigator.onLine) void app.load();
+    };
+    window.addEventListener("online", change);
+    window.addEventListener("offline", change);
+    return () => {
+      window.removeEventListener("online", change);
+      window.removeEventListener("offline", change);
+    };
+  }, [app.demo]);
+  const [shotMatchId, setShotMatchId] = useState<string | null>(null);
+  const [shotMatches, setShotMatches] = useState<string[]>([]);
+  const shotStorageKey = `shot-matches:${app.team?.id}:${app.userId}`;
+  useEffect(() => {
+    let active = true;
+    if (app.team?.id && app.userId)
+      void storedShotMatches(app.team.id, app.userId)
+        .then((ids) => {
+          if (active) setShotMatches((previous) => [...new Set([...previous, ...ids])]);
+        })
+        .catch(() => {});
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(shotStorageKey) || "[]");
+      setShotMatches(
+        Array.isArray(saved)
+          ? saved.filter((id): id is string => typeof id === "string")
+          : [],
+      );
+    } catch {
+      setShotMatches([]);
+    }
+    setShotMatchId(null);
+    return () => {
+      active = false;
+    };
+  }, [shotStorageKey]);
   const [page, setPage] = useState(currentPage);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [showReplacementInbox, setShowReplacementInbox] = useState(false);
@@ -173,12 +216,34 @@ export default function App() {
   }, [page, showReplacementInbox, app.loading, needsRoles]);
 
   if ((!access && !needsRoles) || app.recoveringPassword) {
+    if (!connected && !app.recoveringPassword) return <OfflineShotRecovery app={app} />;
     return <AuthPage app={app} />;
   }
 
   return (
     <Box sx={{ minHeight: "100dvh", pb: "calc(96px + env(safe-area-inset-bottom))" }}>
       <AppSnackbar app={app} />
+      {shotMatches.map((id) => {
+        const match = app.data.matches.find((m) => m.id === id);
+        const allowed =
+          SHOT_COUNTER_TEST_ACCESS ||
+          app.admin ||
+          app.data.assignments.some(
+            (a) =>
+              a.match_id === id &&
+              a.family_id === app.ownFamily &&
+              (a.role === "Båsdörr 1" || a.role === "Båsdörr 2"),
+          );
+        return match && allowed ? (
+          <ShotCounter
+            key={`${shotStorageKey}:${id}`}
+            app={app}
+            match={match}
+            open={shotMatchId === id}
+            onClose={() => setShotMatchId(null)}
+          />
+        ) : null;
+      })}
       <Button href="#main-content" className="skip-link" variant="contained">
         Hoppa till innehåll
       </Button>
@@ -324,7 +389,23 @@ export default function App() {
                 <>
                   {page === "profil" && <ProfilePage app={app} />}
                   {page === "matcher" && <MatchesPage app={app} />}
-                  {page === "mina" && <MyShiftsPage app={app} />}
+                  {page === "mina" && (
+                    <MyShiftsPage
+                      app={app}
+                      onCountShots={(match) => {
+                        setShotMatches((previous) => {
+                          const next = [...new Set([...previous, match.id])];
+                          try {
+                            localStorage.setItem(shotStorageKey, JSON.stringify(next));
+                          } catch {
+                            /* IndexedDB still retains the shots. */
+                          }
+                          return next;
+                        });
+                        setShotMatchId(match.id);
+                      }}
+                    />
+                  )}
                   {page === "instruktioner" && <InfoPage app={app} />}
                   {page === "admin" && <AdminPage app={app} />}
                 </>

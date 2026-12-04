@@ -1,4 +1,4 @@
-import { AssignmentOutlined, ExpandMore } from "@mui/icons-material";
+import { AssignmentOutlined, GpsFixed, ExpandMore } from "@mui/icons-material";
 import { useEffect, useRef, useState } from "react";
 import { roleIcon } from "../lib/roleIcons";
 import {
@@ -18,7 +18,13 @@ import SelectField from "../components/SelectField";
 import { formatDate, type Match } from "../lib/types";
 import { pendingReplacementRequests } from "../lib/replacementRequests";
 
-export default function MyShiftsPage({ app }: { app: HockeyApp }) {
+export default function MyShiftsPage({
+  app,
+  onCountShots,
+}: {
+  app: HockeyApp;
+  onCountShots: (match: Match) => void;
+}) {
   const nextMatchRef = useRef<HTMLDivElement>(null);
   const hasScrolled = useRef(false);
   const [period, setPeriod] = useState("all");
@@ -88,7 +94,7 @@ export default function MyShiftsPage({ app }: { app: HockeyApp }) {
 
   return (
     <Box sx={{ display: "grid", gap: "20px" }}>
-      {!app.ownFamily && (
+      {!app.ownFamily && !app.admin && (
         <Alert severity="info">
           Administratören behöver koppla ditt konto till rätt spelare.
         </Alert>
@@ -136,6 +142,29 @@ export default function MyShiftsPage({ app }: { app: HockeyApp }) {
         );
         if (!ownAssignments.length) return null;
 
+        const doorAssignment = ownAssignments.find(
+          (a) => a.role === "Båsdörr 1" || a.role === "Båsdörr 2",
+        );
+        const shotButton = doorAssignment && (
+          <Button
+            variant="contained"
+            fullWidth
+            startIcon={<GpsFixed />}
+            onClick={() => onCountShots(match)}
+            sx={{
+              mt: 1,
+              minHeight: 52,
+              borderRadius: "10px",
+              bgcolor: "#062b43",
+              color: "#fff",
+              boxShadow: "none",
+              "&:hover": { bgcolor: "#0c405d", boxShadow: "none" },
+            }}
+          >
+            Räkna skott
+          </Button>
+        );
+
         const past = isPast(match);
         const highlight = match.id === nextMatch?.id ? "Nästa pass" : null;
         const highlightToday =
@@ -173,6 +202,21 @@ export default function MyShiftsPage({ app }: { app: HockeyApp }) {
                   Passet är avslutat
                 </Typography>
               )}
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1,
+                  mt: 2,
+                  pt: 1.5,
+                  borderTop: "1px solid #e5ecf3",
+                }}
+              >
+                <Typography sx={{ fontSize: 14, fontWeight: 750 }}>
+                  Min uppgift
+                </Typography>
+              </Box>
               {ownAssignments.map((assignment) => {
                 const Icon = roleIcon(assignment.role);
                 return (
@@ -189,8 +233,9 @@ export default function MyShiftsPage({ app }: { app: HockeyApp }) {
                       key={assignment.role}
                       startIcon={<Icon sx={{ fontSize: 25 }} />}
                     >
-                      <strong>Min uppgift: {assignment.role}</strong>
+                      <strong>{assignment.role}</strong>
                     </Button>
+                    {assignment === doorAssignment && shotButton}
                     {match.status !== "finished" &&
                       match.status !== "cancelled" &&
                       (!match.starts_at ||

@@ -57,6 +57,9 @@ test("Empty-project migrations and team isolation without automatic grants", asy
       "006_shift_replacements.sql",
       "011_instruction_guides.sql",
       "012_instruction_role_editor.sql",
+      "020_shots.sql",
+      "021_shot_counters_and_goalies.sql",
+      "022_shot_session_identity.sql",
     ]) {
       await db.exec(await readFile(`supabase/migrations/${file}`, "utf8"));
     }

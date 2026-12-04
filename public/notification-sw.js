@@ -42,3 +42,55 @@ self.addEventListener("notificationclick", (event) => {
     })(),
   );
 });
+
+// Cache only the public application shell, never Supabase responses or user data.
+const shellCache = "seket-shell-v1";
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const response = await fetch(
+        new URL("offline-assets.json", self.registration.scope),
+        { cache: "no-store" },
+      );
+      if (!response.ok) return; // Development has no generated manifest.
+      const assets = await response.json();
+      const cache = await caches.open(shellCache);
+      await cache.addAll(
+        assets.map((path) => new URL(path, self.registration.scope).href),
+      );
+    })(),
+  );
+});
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys())
+        if (name.startsWith("seket-shell-") && name !== shellCache)
+          await caches.delete(name);
+      await self.clients.claim();
+    })(),
+  );
+});
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (
+    event.request.method !== "GET" ||
+    url.origin !== self.location.origin ||
+    !url.href.startsWith(self.registration.scope)
+  )
+    return;
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request).catch(async () => {
+        const cached = await caches.match(self.registration.scope);
+        return cached || Response.error();
+      }),
+    );
+  } else if (/\/assets\/.*\.(js|css)$/.test(url.pathname)) {
+    event.respondWith(
+      caches
+        .match(event.request, { ignoreVary: true })
+        .then((cached) => cached || fetch(event.request)),
+    );
+  }
+});
