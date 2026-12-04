@@ -1,10 +1,10 @@
-import { Alert, Checkbox, FormControlLabel, Box } from "@mui/material";
+import { Alert, AlertTitle, Checkbox, FormControlLabel, Box } from "@mui/material";
 import SelectField from "../components/SelectField";
 import { useEffect, useState } from "react";
 import type { HockeyApp } from "../hooks/useHockeyApp";
 import ReplacementSearches from "../components/ReplacementSearches";
 import MatchCard from "../components/MatchCard";
-import { formatDate } from "../lib/types";
+import { formatDate, ROLES } from "../lib/types";
 
 export default function MatchesPage({ app }: { app: HockeyApp }) {
   const [period, setPeriod] = useState("upcoming");
@@ -30,6 +30,21 @@ export default function MatchesPage({ app }: { app: HockeyApp }) {
         matchesPeriod && (competition === "all" || match.competition === competition)
       );
     });
+
+  const hasUnstaffedMatches = matches.some(
+    (match) =>
+      !["finished", "cancelled"].includes(match.status) &&
+      (!match.starts_at || Date.parse(match.starts_at) >= now.getTime()) &&
+      ROLES.some(
+        (role) =>
+          !app.data.assignments.some(
+            (assignment) =>
+              assignment.match_id === match.id &&
+              assignment.role === role &&
+              app.data.families.some((family) => family.id === assignment.family_id),
+          ),
+      ),
+  );
 
   return (
     <>
@@ -63,17 +78,20 @@ export default function MatchesPage({ app }: { app: HockeyApp }) {
           ))}
         </SelectField>
       </Box>
-      {app.ownFamily ? (
-        <Alert severity="info">
-          Markera de matcher där din familj inte kan bemanna. Valet gäller hela familjen
-          och kan ändras här.
-        </Alert>
-      ) : (
-        <Alert severity="info">
-          Administratören behöver koppla ditt konto till en spelare innan du kan ange
-          familjens tillgänglighet.
-        </Alert>
-      )}
+      {hasUnstaffedMatches &&
+        (app.ownFamily ? (
+          <Alert severity="warning">
+            <AlertTitle>Det finns obemannade pass</AlertTitle>
+            Markera de matcher där din familj inte kan bemanna med ”Min familj är inte
+            tillgänglig” nedan. Gör det innan passen fördelas. Valet gäller hela familjen
+            och kan ändras här.
+          </Alert>
+        ) : (
+          <Alert severity="info">
+            Administratören behöver koppla ditt konto till en spelare innan du kan ange
+            familjens tillgänglighet.
+          </Alert>
+        ))}
       <Box sx={{ display: "grid", gap: "20px" }}>
         {matches.map((match) => (
           <MatchCard

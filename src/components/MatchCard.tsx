@@ -121,7 +121,6 @@ export default function MatchCard({
         }}
       >
         {statuses[match.status] && <Badge tone="amber">{statuses[match.status]}</Badge>}
-        {match.changed_at && <Badge tone="amber">Ändrad matchinfo</Badge>}
         {(match.needs_review || match.missing_from_source) && (
           <Alert severity="warning" sx={{ mt: 1, width: "100%" }}>
             {match.missing_from_source
