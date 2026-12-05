@@ -159,9 +159,8 @@ export default function MyShiftsPage({
         );
 
         const past = isPast(match);
-        const highlight = match.id === nextMatch?.id ? "Nästa pass" : null;
         const highlightToday =
-          Boolean(highlight) &&
+          match.id === nextMatch?.id &&
           match.starts_at !== null &&
           formatDate(match.starts_at) === formatDate(new Date(now).toISOString());
 
@@ -185,16 +184,6 @@ export default function MyShiftsPage({
             }}
           >
             <MatchCard match={match} data={app.data} showStaffing={false}>
-              {highlight && (
-                <Typography sx={{ color: "primary.main", fontWeight: 700 }}>
-                  {highlight}
-                </Typography>
-              )}
-              {past && (
-                <Typography sx={{ color: "text.secondary", fontWeight: 600 }}>
-                  Passet är avslutat
-                </Typography>
-              )}
               <Box
                 sx={{
                   display: "flex",

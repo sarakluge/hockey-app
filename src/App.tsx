@@ -248,7 +248,7 @@ export default function App() {
         Hoppa till innehåll
       </Button>
       <AppBar
-        position="static"
+        position="sticky"
         elevation={0}
         sx={{ bgcolor: "#0b2241", pt: "env(safe-area-inset-top)" }}
       >

@@ -29,7 +29,13 @@ export const theme = createTheme(
       MuiCssBaseline: {
         styleOverrides: {
           ":root": { fontSynthesis: "none" },
-          html: { scrollbarGutter: "stable" },
+          html: {
+            scrollbarGutter: "stable",
+            scrollPaddingTop: "calc(80px + env(safe-area-inset-top, 0px))",
+            "@media (min-width: 900px)": {
+              scrollPaddingTop: "calc(104px + env(safe-area-inset-top, 0px))",
+            },
+          },
           "a, button": { WebkitTapHighlightColor: "transparent" },
           ":focus-visible": { outline: "3px solid #0b2241", outlineOffset: 3 },
           "@media (prefers-reduced-motion: reduce)": {
